@@ -1,0 +1,50 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body, #app {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #1a1a2e;
+  color: #eee;
+}
+
+.app-container {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  height: 100vh;
+  width: 100vw;
+}
+
+.map-section {
+  position: relative;
+  overflow: hidden;
+}
+
+.grid-section {
+  overflow: hidden;
+  background: #16213e;
+  padding: 12px;
+}
+
+/* Scrollbar styling */
+.grid-section::-webkit-scrollbar {
+  width: 8px;
+}
+
+.grid-section::-webkit-scrollbar-track {
+  background: #16213e;
+}
+
+.grid-section::-webkit-scrollbar-thumb {
+  background: #0f3460;
+  border-radius: 4px;
+}
+
+.grid-section::-webkit-scrollbar-thumb:hover {
+  background: #533483;
+}

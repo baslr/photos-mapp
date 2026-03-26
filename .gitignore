@@ -1,0 +1,8 @@
+node_modules/
+dist/
+test-images/
+thumbnails/
+data/
+.vite/
+*.tsbuildinfo
+.DS_Store
