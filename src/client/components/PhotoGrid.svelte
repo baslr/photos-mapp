@@ -277,21 +277,21 @@
   /* === Phase animations === */
 
   .anim-clone.phase-lift {
-    animation: anim-lift 1.5s ease forwards;
+    animation: anim-lift 300ms ease forwards;
   }
 
   .anim-clone.phase-scale {
-    animation: anim-scale 3.5s ease forwards;
+    animation: anim-scale 600ms ease forwards;
     box-shadow: 0 12px 50px rgba(0, 0, 0, 0.7);
   }
 
   .anim-clone.phase-shrink {
-    animation: anim-shrink 3.5s ease forwards;
+    animation: anim-shrink 600ms ease forwards;
     box-shadow: 0 12px 50px rgba(0, 0, 0, 0.7);
   }
 
   .anim-clone.phase-drop {
-    animation: anim-drop 1.5s ease forwards;
+    animation: anim-drop 300ms ease forwards;
   }
 
   /* --- Expand keyframes --- */
