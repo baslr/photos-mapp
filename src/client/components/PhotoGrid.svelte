@@ -26,42 +26,115 @@
 
   let layout = $derived(computeStackLayout(images.length, containerW, containerH));
 
-  let hoveredImage = $derived(images.find((img) => img.id === hoveredImageId) ?? null);
+  // --- Refs to stack tiles so we can measure their position ---
+  let tileEls = new Map<number, HTMLDivElement>();
 
-  // Which flat index + column/row does the hovered image belong to?
-  let hoveredIdx = $derived.by(() => {
-    if (!hoveredImageId) return -1;
-    return images.findIndex((img) => img.id === hoveredImageId);
-  });
-
-  let hoveredColIdx = $derived(hoveredIdx >= 0 ? hoveredIdx % layout.cols : 0);
-
-  // Row within the column (how many items above it in that column)
-  let hoveredRowIdx = $derived(hoveredIdx >= 0 ? Math.floor(hoveredIdx / layout.cols) : 0);
-
-  // Tile position within the container (px)
-  // Columns are centered via flexbox: leftOffset = (containerW - cols*size) / 2
-  let tilePos = $derived.by(() => {
-    const totalW = layout.cols * layout.size;
-    const leftOffset = (containerW - totalW) / 2;
-    const x = leftOffset + hoveredColIdx * layout.size;
-    // Y: first tile at 0, subsequent tiles overlap by 50%
-    const y = hoveredRowIdx * layout.overlap;
-    return { x, y };
-  });
-
-  let tileCenterX = $derived(tilePos.x + layout.size / 2);
-
-  let hoverRect = $derived(computeHoverRect(tileCenterX, containerW, containerH));
-
-  // Animation start: tile position. Lift: 30% of tile height upward.
-  let animStart = $derived.by(() => {
-    const liftY = tilePos.y - layout.size * 0.3;
+  function trackTile(el: HTMLDivElement, id: number) {
+    tileEls.set(id, el);
     return {
-      left: tilePos.x,
-      top: Math.max(0, liftY),
-      size: layout.size,
+      destroy() { tileEls.delete(id); }
     };
+  }
+
+  // --- Animation state ---
+  type AnimPhase = 'idle' | 'lift' | 'scale' | 'shrink' | 'drop';
+
+  let animPhase = $state<AnimPhase>('idle');
+  let animImageId = $state<number | null>(null);
+  let animImage = $state<ImageRecord | null>(null);
+  let animZIndex = $state(0);
+  let animBaseZIndex = $state(0); // the tile's original z-index (rowIdx)
+  let animVars = $state('');
+
+  // Measure tile position relative to container and compute CSS vars
+  function measureAndComputeVars(imageId: number): { vars: string; rowIdx: number } | null {
+    const tileEl = tileEls.get(imageId);
+    if (!tileEl || !containerEl) return null;
+
+    // Find the image's index in the flat list to derive its rowIdx in the column
+    const flatIdx = images.findIndex((i) => i.id === imageId);
+    if (flatIdx < 0) return null;
+    const rowIdx = Math.floor(flatIdx / layout.cols);
+
+    const containerRect = containerEl.getBoundingClientRect();
+    const tileRect = tileEl.getBoundingClientRect();
+
+    const fromLeft = tileRect.left - containerRect.left;
+    const fromTop = tileRect.top - containerRect.top;
+    const fromSize = tileRect.width; // tiles are square
+    const liftTop = fromTop - layout.overlap;
+
+    const centerX = fromLeft + fromSize / 2;
+    const hr = computeHoverRect(centerX, containerW, containerH);
+
+    const vars = [
+      `--from-left:${fromLeft}px`,
+      `--from-top:${fromTop}px`,
+      `--from-size:${fromSize}px`,
+      `--lift-top:${liftTop}px`,
+      `--to-left:${hr.left}px`,
+      `--to-top:${hr.top}px`,
+      `--to-width:${hr.width}px`,
+      `--to-height:${hr.height}px`,
+    ].join(';');
+
+    return { vars, rowIdx };
+  }
+
+  function handleAnimEnd(e: AnimationEvent) {
+    // Ignore bubbled events from children (e.g. the fadeIn on .hover-full)
+    if (e.target !== e.currentTarget) return;
+
+    if (animPhase === 'lift') {
+      // Lift done → raise z-index above everything, start scale
+      animZIndex = 10000;
+      animPhase = 'scale';
+    } else if (animPhase === 'shrink') {
+      // Shrink done → restore to tile's original z-index, start drop
+      animZIndex = animBaseZIndex;
+      animPhase = 'drop';
+    } else if (animPhase === 'drop') {
+      // Drop done → back to idle
+      animPhase = 'idle';
+      animImageId = null;
+      animImage = null;
+      animVars = '';
+    }
+  }
+
+  // Track hover changes
+  let prevHoveredId: number | null = null;
+  $effect(() => {
+    const currentId = hoveredImageId;
+
+    if (prevHoveredId !== null && currentId === null) {
+      // Hover ended → start closing
+      const img = images.find((i) => i.id === prevHoveredId);
+      if (img) {
+        // Re-measure from the expanded position is not needed;
+        // the vars are still set from when we opened
+        animImage = img;
+        animImageId = prevHoveredId;
+        animPhase = 'shrink';
+        animZIndex = 10000;
+      }
+    }
+
+    if (currentId !== null) {
+      // New hover started → measure real tile position, start opening
+      const result = measureAndComputeVars(currentId);
+      const img = images.find((i) => i.id === currentId);
+      if (result && img) {
+        animVars = result.vars;
+        animBaseZIndex = result.rowIdx;
+        animImage = img;
+        animImageId = currentId;
+        animPhase = 'lift';
+        animZIndex = result.rowIdx; // same z-index as the original tile
+      }
+    }
+
+    prevHoveredId = currentId;
   });
 
   let columns = $derived.by(() => {
@@ -77,13 +150,16 @@
 </script>
 
 <div class="photo-stacks" bind:this={containerEl}>
+  <!-- Stack layout (flex-based, normal flow) -->
   {#each columns as column, colIdx (colIdx)}
     <div class="stack-column" style:--size="{layout.size}px" style:--overlap="-{layout.overlap}px">
       {#each column as image, rowIdx (image.id)}
         <div
           class="stack-item"
           class:first={rowIdx === 0}
+          class:hidden-for-anim={animImageId === image.id}
           style="z-index: {rowIdx};"
+          use:trackTile={image.id}
         >
           <div class="tile">
             <img
@@ -97,33 +173,34 @@
     </div>
   {/each}
 
-  {#if hoveredImage}
+  <!-- Animation overlay — same image, absolutely positioned, animates from tile's real position -->
+  {#if animImage && animPhase !== 'idle'}
     <div
-      class="hover-expanded"
-      style="
-        --from-left: {animStart.left}px;
-        --from-top: {tilePos.y}px;
-        --from-size: {animStart.size}px;
-        --lift-top: {animStart.top}px;
-        --to-left: {hoverRect.left}px;
-        --to-top: {hoverRect.top}px;
-        --to-width: {hoverRect.width}px;
-        --to-height: {hoverRect.height}px;
-      "
+      class="anim-clone"
+      class:phase-lift={animPhase === 'lift'}
+      class:phase-scale={animPhase === 'scale'}
+      class:phase-shrink={animPhase === 'shrink'}
+      class:phase-drop={animPhase === 'drop'}
+      style="{animVars}; z-index: {animZIndex};"
+      onanimationend={handleAnimEnd}
     >
       <img
-        class="hover-thumb"
-        src={thumbnailUrl(hoveredImage.thumbnail_hash)}
-        alt={hoveredImage.filename}
+        class="clone-thumb"
+        src={thumbnailUrl(animImage.thumbnail_hash)}
+        alt={animImage.filename}
       />
-      <img
-        class="hover-full"
-        src={`/api/images/${hoveredImage.id}/full`}
-        alt={hoveredImage.filename}
-      />
-      <div class="hover-label">
-        <span>{hoveredImage.filename}</span>
-      </div>
+      {#if animPhase === 'scale'}
+        <img
+          class="clone-full"
+          src={`/api/images/${animImage.id}/full`}
+          alt={animImage.filename}
+        />
+      {/if}
+      {#if animPhase === 'scale' || animPhase === 'shrink'}
+        <div class="hover-label">
+          <span>{animImage.filename}</span>
+        </div>
+      {/if}
     </div>
   {/if}
 </div>
@@ -157,6 +234,11 @@
     margin-top: 0;
   }
 
+  /* Hide the original tile while its clone is animating */
+  .stack-item.hidden-for-anim .tile {
+    visibility: hidden;
+  }
+
   .tile {
     width: 100%;
     height: 100%;
@@ -174,24 +256,63 @@
     display: block;
   }
 
-  .hover-expanded {
+  /* === Animation clone (absolutely positioned, starts at tile's measured position) === */
+
+  .anim-clone {
     position: absolute;
-    z-index: 10000;
+    border-radius: 6px;
     overflow: hidden;
     pointer-events: none;
-    border-radius: 4px;
-    box-shadow: 0 12px 50px rgba(0, 0, 0, 0.7);
-    animation: expandFromTile 0.6s ease forwards;
+    background: #0f3460;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
   }
 
-  @keyframes expandFromTile {
+  .clone-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  /* === Phase animations === */
+
+  .anim-clone.phase-lift {
+    animation: anim-lift 1.5s ease forwards;
+  }
+
+  .anim-clone.phase-scale {
+    animation: anim-scale 3.5s ease forwards;
+    box-shadow: 0 12px 50px rgba(0, 0, 0, 0.7);
+  }
+
+  .anim-clone.phase-shrink {
+    animation: anim-shrink 3.5s ease forwards;
+    box-shadow: 0 12px 50px rgba(0, 0, 0, 0.7);
+  }
+
+  .anim-clone.phase-drop {
+    animation: anim-drop 1.5s ease forwards;
+  }
+
+  /* --- Expand keyframes --- */
+
+  @keyframes anim-lift {
     0% {
       left: var(--from-left);
       top: var(--from-top);
       width: var(--from-size);
       height: var(--from-size);
     }
-    30% {
+    100% {
+      left: var(--from-left);
+      top: var(--lift-top);
+      width: var(--from-size);
+      height: var(--from-size);
+    }
+  }
+
+  @keyframes anim-scale {
+    0% {
       left: var(--from-left);
       top: var(--lift-top);
       width: var(--from-size);
@@ -205,21 +326,47 @@
     }
   }
 
-  .hover-thumb,
-  .hover-full {
+  /* --- Collapse keyframes --- */
+
+  @keyframes anim-shrink {
+    0% {
+      left: var(--to-left);
+      top: var(--to-top);
+      width: var(--to-width);
+      height: var(--to-height);
+    }
+    100% {
+      left: var(--from-left);
+      top: var(--lift-top);
+      width: var(--from-size);
+      height: var(--from-size);
+    }
+  }
+
+  @keyframes anim-drop {
+    0% {
+      left: var(--from-left);
+      top: var(--lift-top);
+      width: var(--from-size);
+      height: var(--from-size);
+    }
+    100% {
+      left: var(--from-left);
+      top: var(--from-top);
+      width: var(--from-size);
+      height: var(--from-size);
+    }
+  }
+
+  /* --- Full-res overlay & label --- */
+
+  .clone-full {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
-  }
-
-  .hover-thumb {
-    z-index: 0;
-  }
-
-  .hover-full {
     z-index: 1;
     animation: fadeIn 0.15s ease forwards;
   }
@@ -239,5 +386,6 @@
     z-index: 2;
     color: #fff;
     font-size: 14px;
+    pointer-events: none;
   }
 </style>
