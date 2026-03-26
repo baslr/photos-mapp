@@ -149,10 +149,10 @@
   });
 </script>
 
-<div class="photo-stacks" bind:this={containerEl}>
-  <!-- Stack layout (flex-based, normal flow) -->
+<div class="photo-stacks" bind:this={containerEl} style="grid-template-columns: repeat({layout.cols}, 1fr);">
+  <!-- Stack layout (grid-based, each column = 1fr) -->
   {#each columns as column, colIdx (colIdx)}
-    <div class="stack-column" style:--size="{layout.size}px" style:--overlap="-{layout.overlap}px">
+    <div class="stack-column" style:--overlap="-{layout.overlap}px">
       {#each column as image, rowIdx (image.id)}
         <div
           class="stack-item"
@@ -207,9 +207,7 @@
 
 <style>
   .photo-stacks {
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
+    display: grid;
     height: 100%;
     overflow: hidden;
     padding: 4px;
@@ -219,12 +217,12 @@
   .stack-column {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: stretch;
   }
 
   .stack-item {
-    width: var(--size);
-    height: var(--size);
+    width: 100%;
+    aspect-ratio: 1;
     margin-top: var(--overlap);
     position: relative;
     flex-shrink: 0;

@@ -10,8 +10,13 @@ export interface StackLayout {
 }
 
 /**
- * Calculate optimal column count and tile size so that all `count` tiles
- * (stacked with 50% vertical overlap) fit inside a container of given width/height.
+ * Calculate optimal column count and tile size so that tiles
+ * always fill the full container width.
+ *
+ * Strategy: tile width = containerW / cols. We pick the column count
+ * that gives the largest tiles while still fitting all rows vertically.
+ * If no column count fits vertically, we fall back to the one that
+ * wastes the least vertical space (most cols).
  */
 export function computeStackLayout(
   count: number,
@@ -22,24 +27,24 @@ export function computeStackLayout(
     return { cols: 1, size: 100, overlap: 50 };
   }
 
-  let bestCols = 1;
-  let bestSize = 0;
-
+  // Try from fewest columns (largest tiles) to most.
+  // Pick the first one that fits vertically.
   for (let c = 1; c <= count; c++) {
+    const size = containerW / c;
     const rows = Math.ceil(count / c);
-    const sizeByWidth = containerW / c;
-    // Column height: size + (rows-1) * size * 0.5 = size * (0.5 + rows * 0.5)
-    const sizeByHeight = containerH / (0.5 + rows * 0.5);
-    const size = Math.min(sizeByWidth, sizeByHeight);
-    if (size > bestSize) {
-      bestSize = size;
-      bestCols = c;
+    // Column height: size + (rows-1) * overlap = size + (rows-1) * size*0.5
+    const neededH = size * (0.5 + rows * 0.5);
+    if (neededH <= containerH) {
+      const overlap = size * 0.5;
+      return { cols: c, size, overlap };
     }
   }
 
-  const size = Math.floor(bestSize);
-  const overlap = Math.floor(size * 0.5);
-  return { cols: bestCols, size, overlap };
+  // Nothing fits — use max columns (smallest tiles, full width)
+  const cols = count;
+  const size = containerW / cols;
+  const overlap = size * 0.5;
+  return { cols, size, overlap };
 }
 
 export interface FitResult {

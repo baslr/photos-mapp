@@ -15,12 +15,11 @@ describe('computeStackLayout', () => {
   it('should return 1 column for 1 image', () => {
     const r = computeStackLayout(1, 800, 400);
     expect(r.cols).toBe(1);
-    // Single image: size limited by height (400) or width (800)
-    // height formula: size * (0.5 + 1*0.5) = size * 1 => size = 400
-    // width formula: size = 800 / 1 = 800
-    // min(800, 400) = 400
-    expect(r.size).toBe(400);
-    expect(r.overlap).toBe(200);
+    // Full width: size = 800 / 1 = 800
+    // neededH = 800 * 1 = 800 > 400, doesn't fit
+    // Falls through to fallback: 1 col, size = 800 (only option)
+    expect(r.size).toBe(800);
+    expect(r.overlap).toBe(400);
   });
 
   it('should produce tiles that fit within the container height', () => {
@@ -31,27 +30,27 @@ describe('computeStackLayout', () => {
     expect(colHeight).toBeLessThanOrEqual(500 + 1); // +1 for rounding
   });
 
-  it('should produce tiles that fit within the container width', () => {
+  it('should produce tiles that fill the full container width', () => {
     const r = computeStackLayout(20, 1000, 500);
     const totalWidth = r.cols * r.size;
-    expect(totalWidth).toBeLessThanOrEqual(1000 + r.cols); // +cols for rounding
+    expect(totalWidth).toBeCloseTo(1000, 5);
   });
 
-  it('should maximize tile size', () => {
+  it('should use fewest columns where tiles fit vertically', () => {
     const r = computeStackLayout(4, 800, 400);
-    // Try all alternative column counts and verify none produce a bigger tile that fits
-    for (let c = 1; c <= 4; c++) {
-      const rows = Math.ceil(4 / c);
-      const sizeByWidth = 800 / c;
-      const sizeByHeight = 400 / (0.5 + rows * 0.5);
-      const altSize = Math.floor(Math.min(sizeByWidth, sizeByHeight));
-      expect(r.size).toBeGreaterThanOrEqual(altSize);
-    }
+    // Verify tiles fill full width
+    expect(r.cols * r.size).toBeCloseTo(800, 5);
+    // Verify the column count is the smallest that fits vertically
+    // (or fallback if none fits)
+    const rows = Math.ceil(4 / r.cols);
+    const neededH = r.size * (0.5 + rows * 0.5);
+    // Either it fits, or it's the fallback (max cols)
+    expect(neededH <= 400 || r.cols === 4).toBe(true);
   });
 
   it('overlap should be half of size', () => {
     const r = computeStackLayout(10, 600, 300);
-    expect(r.overlap).toBe(Math.floor(r.size * 0.5));
+    expect(r.overlap).toBeCloseTo(r.size * 0.5, 5);
   });
 
   it('should handle more images with smaller tiles', () => {
