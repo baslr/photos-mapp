@@ -5,15 +5,17 @@
 
   interface Props {
     images: ImageRecord[];
+    hoveredImageId: number | null;
     onBoundsChange: (bounds: Bounds) => void;
     onMarkerHover: (imageId: number | null) => void;
   }
 
-  let { images, onBoundsChange, onMarkerHover }: Props = $props();
+  let { images, hoveredImageId, onBoundsChange, onMarkerHover }: Props = $props();
 
   let mapContainer: HTMLDivElement;
   let map: L.Map;
   let markerGroup: L.LayerGroup;
+  let markerRefs = new Map<number, L.CircleMarker>();
 
   onMount(() => {
     map = L.map(mapContainer).setView([52.52, 13.405], 12);
@@ -53,6 +55,7 @@
     if (!markerGroup) return;
 
     markerGroup.clearLayers();
+    markerRefs.clear();
 
     for (const img of images) {
       if (img.lat == null || img.lng == null) continue;
@@ -82,7 +85,32 @@
       });
 
       marker.addTo(markerGroup);
+      markerRefs.set(img.id, marker);
     }
+  });
+
+  // Highlight marker when hoveredImageId changes (e.g. from tile hover)
+  let prevHighlightedId: number | null = null;
+  $effect(() => {
+    const id = hoveredImageId;
+
+    // Reset previous
+    if (prevHighlightedId !== null && prevHighlightedId !== id) {
+      const prev = markerRefs.get(prevHighlightedId);
+      if (prev) {
+        prev.setStyle({ radius: 8, fillColor: '#e94560' });
+      }
+    }
+
+    // Highlight current
+    if (id !== null) {
+      const current = markerRefs.get(id);
+      if (current) {
+        current.setStyle({ radius: 12, fillColor: '#ffd700' });
+      }
+    }
+
+    prevHighlightedId = id;
   });
 </script>
 

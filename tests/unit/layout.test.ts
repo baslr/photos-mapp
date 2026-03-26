@@ -148,16 +148,16 @@ describe('computeHoverRect', () => {
     expect(computeHoverRect(100, 800, 0)).toEqual({ left: 0, top: 0, width: 0, height: 0 });
   });
 
-  it('should fill full container height', () => {
+  it('should fill full container height without image dimensions (fallback)', () => {
     const r = computeHoverRect(500, 1000, 400);
-    expect(r.height).toBe(400);
-    expect(r.top).toBe(0);
-  });
-
-  it('should be a square (width = height = containerH)', () => {
-    const r = computeHoverRect(500, 1000, 400);
+    // Fallback: width = min(containerH, containerW) = 400, height = containerH = 400
     expect(r.width).toBe(400);
     expect(r.height).toBe(400);
+  });
+
+  it('should always have top=0 (fills full height)', () => {
+    const r = computeHoverRect(500, 1000, 400);
+    expect(r.top).toBe(0);
   });
 
   it('should center on tile X when there is enough room', () => {
@@ -190,12 +190,13 @@ describe('computeHoverRect', () => {
     expect(r.left + r.width).toBeLessThanOrEqual(800);
   });
 
-  it('should handle expanded wider than container', () => {
-    // containerH=600 > containerW=400 -> expanded would be 600 wide but container only 400
+  it('should handle tall container (fallback width clamped to containerW)', () => {
+    // containerH=600 > containerW=400 -> fallback: width = min(600,400) = 400, height = 600
     const r = computeHoverRect(200, 400, 600);
     expect(r.left).toBe(0);
-    expect(r.width).toBe(400); // clamped to container width
+    expect(r.width).toBe(400);
     expect(r.height).toBe(600);
+    expect(r.top).toBe(0); // always fills full height
   });
 
   it('should stay within bounds for various tile positions', () => {
@@ -203,8 +204,55 @@ describe('computeHoverRect', () => {
       const r = computeHoverRect(x, 1000, 400);
       expect(r.left).toBeGreaterThanOrEqual(0);
       expect(r.left + r.width).toBeLessThanOrEqual(1000);
-      expect(r.top).toBe(0);
-      expect(r.height).toBe(400);
+      expect(r.height).toBeLessThanOrEqual(400);
     }
+  });
+
+  // --- Tests with image dimensions ---
+
+  it('should use aspect ratio when image dimensions are provided', () => {
+    // Wide image 2000x1000 in 1000x500 container → fills full width: 1000x500
+    const r = computeHoverRect(500, 1000, 500, 2000, 1000);
+    expect(r.width).toBe(1000);
+    expect(r.height).toBe(500);
+    expect(r.top).toBe(0);
+  });
+
+  it('should preserve tall image aspect ratio', () => {
+    // Tall image 500x1000 in 1000x500 container → height-limited: 250x500
+    const r = computeHoverRect(500, 1000, 500, 500, 1000);
+    expect(r.width).toBe(250);
+    expect(r.height).toBe(500);
+    expect(r.top).toBe(0);
+  });
+
+  it('should preserve panorama aspect ratio (width clamped)', () => {
+    // Ultra-wide 4000x1000 in 1000x500 container → w = 500*(4000/1000) = 2000, clamped to 1000
+    const r = computeHoverRect(500, 1000, 500, 4000, 1000);
+    expect(r.width).toBe(1000);
+    expect(r.height).toBe(500);
+    expect(r.top).toBe(0); // always fills full height
+  });
+
+  it('should center expanded rect with aspect ratio on tile X', () => {
+    // 800x600 image in 1000x500 container → fits to 667x500
+    const r = computeHoverRect(500, 1000, 500, 800, 600);
+    expect(r.height).toBe(500);
+    const expectedW = Math.round(800 * (500 / 600)); // 667
+    expect(r.width).toBe(expectedW);
+    // centered: 500 - 667/2 ≈ 167
+    expect(r.left).toBe(Math.round(500 - expectedW / 2));
+  });
+
+  it('should fall back to square when imgW/imgH are null', () => {
+    const r = computeHoverRect(500, 1000, 400, null, null);
+    expect(r.width).toBe(400);
+    expect(r.height).toBe(400);
+  });
+
+  it('should fall back to square when imgW/imgH are zero', () => {
+    const r = computeHoverRect(500, 1000, 400, 0, 0);
+    expect(r.width).toBe(400);
+    expect(r.height).toBe(400);
   });
 });

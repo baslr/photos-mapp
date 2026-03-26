@@ -96,40 +96,51 @@ export interface HoverRect {
 /**
  * Compute position and size for the expanded hover image.
  *
- * - Height: always fills the full container height (square: width = height = containerH)
- * - X position: stays at the tile's horizontal center, clamped so it doesn't overflow the container
- * - Y position: always 0 (top of container)
+ * The expanded image always fills the full container height. When image
+ * dimensions are known, the width is derived from the aspect ratio.
+ * Wide images may fill the full container width, tall images will be narrower.
  *
  * @param tileCenterX - horizontal center of the hovered tile (px from container left edge)
  * @param containerW  - container width
- * @param containerH  - container height (= the expanded image size, since it's square)
+ * @param containerH  - container height
+ * @param imgW        - original image width (optional)
+ * @param imgH        - original image height (optional)
  */
 export function computeHoverRect(
   tileCenterX: number,
   containerW: number,
-  containerH: number
+  containerH: number,
+  imgW?: number | null,
+  imgH?: number | null,
 ): HoverRect {
   if (containerW <= 0 || containerH <= 0) {
     return { left: 0, top: 0, width: 0, height: 0 };
   }
 
-  const size = containerH;  // square, fills full height
-  const halfSize = size / 2;
+  let w: number;
+  let h: number = containerH;
 
-  // Ideal: center the expanded image on the tile's X position
-  let left = tileCenterX - halfSize;
+  if (imgW && imgH && imgW > 0 && imgH > 0) {
+    // Height fills container, width from aspect ratio, clamped to containerW
+    w = Math.min(containerH * (imgW / imgH), containerW);
+  } else {
+    // Fallback: square filling full height, clamped to containerW
+    w = Math.min(containerH, containerW);
+  }
+
+  const halfW = w / 2;
+
+  // Center horizontally on the tile's X position
+  let left = tileCenterX - halfW;
 
   // Clamp so it stays within the container
   if (left < 0) left = 0;
-  if (left + size > containerW) left = containerW - size;
-
-  // If the expanded image is wider than the container, just pin to 0
-  if (size > containerW) left = 0;
+  if (left + w > containerW) left = containerW - w;
 
   return {
     left: Math.round(left),
     top: 0,
-    width: Math.round(Math.min(size, containerW)),
-    height: Math.round(containerH),
+    width: Math.round(w),
+    height: Math.round(h),
   };
 }

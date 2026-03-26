@@ -14,11 +14,13 @@ export interface ImageRecord {
   lat: number;
   lng: number;
   thumbnail_hash: string;
+  width: number | null;
+  height: number | null;
 }
 
 export function queryByBounds(db: Database, bounds: Bounds): ImageRecord[] {
   const stmt = db.prepare(`
-    SELECT id, filepath, filename, lat, lng, thumbnail_hash
+    SELECT id, filepath, filename, lat, lng, thumbnail_hash, width, height
     FROM images
     WHERE lat IS NOT NULL
       AND lng IS NOT NULL

@@ -5,9 +5,10 @@
   interface Props {
     images: ImageRecord[];
     hoveredImageId: number | null;
+    onTileHover: (imageId: number | null) => void;
   }
 
-  let { images, hoveredImageId }: Props = $props();
+  let { images, hoveredImageId, onTileHover }: Props = $props();
 
   let containerEl: HTMLDivElement;
   let containerW = $state(0);
@@ -65,7 +66,8 @@
     const liftTop = fromTop - layout.overlap;
 
     const centerX = fromLeft + fromSize / 2;
-    const hr = computeHoverRect(centerX, containerW, containerH);
+    const img = images.find((i) => i.id === imageId);
+    const hr = computeHoverRect(centerX, containerW, containerH, img?.width, img?.height);
 
     const vars = [
       `--from-left:${fromLeft}px`,
@@ -159,7 +161,11 @@
           class:first={rowIdx === 0}
           class:hidden-for-anim={animImageId === image.id}
           style="z-index: {rowIdx};"
+          role="button"
+          tabindex="-1"
           use:trackTile={image.id}
+          onmouseenter={() => onTileHover(image.id)}
+          onmouseleave={() => onTileHover(null)}
         >
           <div class="tile">
             <img
@@ -189,7 +195,7 @@
         src={thumbnailUrl(animImage.thumbnail_hash)}
         alt={animImage.filename}
       />
-      {#if animPhase === 'scale'}
+      {#if animPhase === 'scale' || animPhase === 'shrink'}
         <img
           class="clone-full"
           src={`/api/images/${animImage.id}/full`}
@@ -261,7 +267,7 @@
     border-radius: 6px;
     overflow: hidden;
     pointer-events: none;
-    background: #0f3460;
+    background: #111;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
   }
 
@@ -270,6 +276,12 @@
     height: 100%;
     object-fit: cover;
     display: block;
+  }
+
+  /* When expanded, show the image properly — no cropping */
+  .phase-scale .clone-thumb,
+  .phase-shrink .clone-thumb {
+    object-fit: contain;
   }
 
   /* === Phase animations === */
@@ -281,11 +293,13 @@
   .anim-clone.phase-scale {
     animation: anim-scale 600ms ease forwards;
     box-shadow: 0 12px 50px rgba(0, 0, 0, 0.7);
+    background: #111;
   }
 
   .anim-clone.phase-shrink {
     animation: anim-shrink 600ms ease forwards;
     box-shadow: 0 12px 50px rgba(0, 0, 0, 0.7);
+    background: #111;
   }
 
   .anim-clone.phase-drop {
@@ -363,7 +377,7 @@
     inset: 0;
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     display: block;
     z-index: 1;
     animation: fadeIn 0.15s ease forwards;

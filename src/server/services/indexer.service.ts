@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import sharp from 'sharp';
 import { extractGps } from './exif.service.js';
 import { generateThumbnail } from './thumbnail.service.js';
 import type { Database } from '../db.js';
@@ -48,7 +49,7 @@ export async function indexDirectory(
 
   const checkStmt = db.prepare('SELECT id FROM images WHERE filepath = ?');
   const insertStmt = db.prepare(
-    'INSERT INTO images (filepath, filename, lat, lng, thumbnail_hash) VALUES (?, ?, ?, ?, ?)'
+    'INSERT INTO images (filepath, filename, lat, lng, thumbnail_hash, width, height) VALUES (?, ?, ?, ?, ?, ?, ?)'
   );
 
   for (const filepath of images) {
@@ -70,8 +71,19 @@ export async function indexDirectory(
         // Thumbnail generation failed, continue without it
       }
 
+      // Read image dimensions
+      let imgWidth: number | null = null;
+      let imgHeight: number | null = null;
+      try {
+        const meta = await sharp(filepath).metadata();
+        imgWidth = meta.width ?? null;
+        imgHeight = meta.height ?? null;
+      } catch {
+        // Metadata read failed, continue without dimensions
+      }
+
       const filename = path.basename(filepath);
-      insertStmt.run(filepath, filename, gps?.lat ?? null, gps?.lng ?? null, thumbnailHash);
+      insertStmt.run(filepath, filename, gps?.lat ?? null, gps?.lng ?? null, thumbnailHash, imgWidth, imgHeight);
       result.indexed++;
     } catch (err) {
       result.errors.push(`${filepath}: ${err instanceof Error ? err.message : String(err)}`);

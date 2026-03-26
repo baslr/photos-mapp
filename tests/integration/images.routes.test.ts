@@ -17,11 +17,11 @@ describe('GET /api/images', () => {
 
     // Seed test data
     const insert = db.prepare(
-      'INSERT INTO images (filepath, filename, lat, lng, thumbnail_hash) VALUES (?, ?, ?, ?, ?)'
+      'INSERT INTO images (filepath, filename, lat, lng, thumbnail_hash, width, height) VALUES (?, ?, ?, ?, ?, ?, ?)'
     );
-    insert.run('/img/mitte.jpg', 'mitte.jpg', 52.52, 13.405, 'hash_mitte');
-    insert.run('/img/kreuzberg.jpg', 'kreuzberg.jpg', 52.497, 13.425, 'hash_kreuzberg');
-    insert.run('/img/spandau.jpg', 'spandau.jpg', 52.534, 13.197, 'hash_spandau');
+    insert.run('/img/mitte.jpg', 'mitte.jpg', 52.52, 13.405, 'hash_mitte', 1200, 800);
+    insert.run('/img/kreuzberg.jpg', 'kreuzberg.jpg', 52.497, 13.425, 'hash_kreuzberg', 800, 1200);
+    insert.run('/img/spandau.jpg', 'spandau.jpg', 52.534, 13.197, 'hash_spandau', 1920, 1080);
   });
 
   afterEach(() => {

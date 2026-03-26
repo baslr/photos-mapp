@@ -5,6 +5,8 @@ export interface ImageRecord {
   lat: number;
   lng: number;
   thumbnail_hash: string;
+  width: number | null;
+  height: number | null;
 }
 
 export interface SettingsPath {

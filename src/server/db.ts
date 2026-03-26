@@ -17,6 +17,8 @@ export function createDb(filepath: string): Database {
       lat REAL,
       lng REAL,
       thumbnail_hash TEXT,
+      width INTEGER,
+      height INTEGER,
       indexed_at TEXT DEFAULT (datetime('now'))
     );
 
@@ -27,6 +29,14 @@ export function createDb(filepath: string): Database {
       path TEXT NOT NULL UNIQUE
     );
   `);
+
+  // Migration: add width/height columns to existing databases
+  try {
+    db.exec('ALTER TABLE images ADD COLUMN width INTEGER');
+    db.exec('ALTER TABLE images ADD COLUMN height INTEGER');
+  } catch {
+    // Columns already exist — ignore
+  }
 
   return db;
 }

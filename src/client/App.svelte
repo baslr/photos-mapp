@@ -31,6 +31,10 @@
     hoveredImageId = imageId;
   }
 
+  function handleTileHover(imageId: number | null) {
+    hoveredImageId = imageId;
+  }
+
   function handleSettingsClose() {
     settingsOpen = false;
     // Re-fetch to pick up newly indexed images
@@ -44,6 +48,7 @@
   <div class="map-section">
     <MapView
       {images}
+      {hoveredImageId}
       onBoundsChange={handleBoundsChange}
       onMarkerHover={handleMarkerHover}
     />
@@ -64,7 +69,7 @@
         <p class="hint">Zoome heraus oder oeffne die Einstellungen, um Bildverzeichnisse hinzuzufuegen.</p>
       </div>
     {:else}
-      <PhotoGrid {images} {hoveredImageId} />
+      <PhotoGrid {images} {hoveredImageId} onTileHover={handleTileHover} />
     {/if}
   </div>
 

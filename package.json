@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "generate-images": "tsx scripts/generate-test-images.ts",
+    "generate-landscapes": "tsx scripts/generate-ai-landscapes.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
